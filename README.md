@@ -9,7 +9,8 @@ Aucune action humaine n'est nécessaire dans le cas courant. Le serveur prend de
 
 ## Ce qui se passe chaque nuit
 
-1. Calcul du nouveau `composer.lock`, sans rien installer.
+1. Calcul du nouveau `composer.lock`, sans rien installer. Sur une installation `--no-dev`, les
+   paquets de `require-dev` sont ignorés : leur mise à jour seule ne coupe pas le site.
 2. **Garde-fous**, qui annulent avant toute modification :
    - aucune majeure sur les paquets de `composer.json` ni sur un paquet Drupal (core, module,
      thème). Une bibliothèque transitive peut changer de majeure si un paquet autorisé l'exige

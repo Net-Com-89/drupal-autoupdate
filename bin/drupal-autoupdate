@@ -239,9 +239,9 @@ final class Lock {
    * @return list<array{name: string, from: ?string, to: ?string, time: ?int, type: string, drupal: bool}>
    *   type : update, major, downgrade, add, remove ou dev.
    */
-  public static function diff(array $old, array $new): array {
-    $before = self::packages($old);
-    $after = self::packages($new);
+  public static function diff(array $old, array $new, bool $withDev = TRUE): array {
+    $before = self::packages($old, $withDev);
+    $after = self::packages($new, $withDev);
     $changes = [];
     foreach ($after as $name => $info) {
       $from = $before[$name]['version'] ?? NULL;
@@ -481,9 +481,13 @@ final class Project {
     return array_filter(['composer.json', 'composer.lock', PATCHES_LOCK], fn ($f) => is_file("$this->root/$f"));
   }
 
+  // Installé sans require-dev (--no-dev), un paquet de dev n'existe pas dans vendor/ : il ne compte ni pour les mises à jour ni pour l'audit.
+  public function devInstalled(): bool {
+    return Lock::installed($this->vendorDir)['dev'] ?? TRUE;
+  }
+
   public function installArgs(): array {
-    $installed = Lock::installed($this->vendorDir);
-    return ['install', '--no-interaction', '--no-progress', '--optimize-autoloader', ...(($installed['dev'] ?? TRUE) ? [] : ['--no-dev'])];
+    return ['install', '--no-interaction', '--no-progress', '--optimize-autoloader', ...($this->devInstalled() ? [] : ['--no-dev'])];
   }
 
   public function recordHistory(array $entry): void {
@@ -945,7 +949,7 @@ final class Runner {
         }
         throw new Failure('composer update a échoué.', $out);
       }
-      $changes = Lock::diff($oldLock, Lock::read($this->p->root . '/composer.lock'));
+      $changes = Lock::diff($oldLock, Lock::read($this->p->root . '/composer.lock'), $this->p->devInstalled());
       if ($ignoreAge) {
         return $changes;
       }
@@ -980,7 +984,7 @@ final class Runner {
   }
 
   private function vulnerable(): array {
-    [, $out] = $this->p->composer(['audit', '--locked', '--format=json', '--no-interaction'], FALSE);
+    [, $out] = $this->p->composer(['audit', '--locked', '--format=json', '--no-interaction', ...($this->p->devInstalled() ? [] : ['--no-dev'])], FALSE);
     $data = json_decode(substr($out, (int) strpos($out, '{')), TRUE);
     return array_keys(array_filter((array) ($data['advisories'] ?? [])));
   }
